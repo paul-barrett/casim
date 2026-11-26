@@ -1,0 +1,119 @@
+CASIM offline column driver: run information
+date:          2026-11-25T16:14:26 (UTC offset +00 h)
+command_line:  /home/users/paul.barrett/casim-work/casim-offline-runs/t3/bin/casim_column_driver_O2 offline/cases/warm_cloud.in /home/users/paul.barrett/casim-work/casim-offline-runs/t3/warm_cloud_O2_a
+input_file:    offline/cases/warm_cloud.in
+input_copy:    /home/users/paul.barrett/casim-work/casim-offline-runs/t3/warm_cloud_O2_a/input.in
+executable:    /home/users/paul.barrett/casim-work/casim-offline-runs/t3/bin/casim_column_driver_O2
+
+--- effective configuration ---
+nz:             30
+dt:               2.0000000000000000E+01
+nsteps:         6
+option:         22222
+aerosol_option: 0
+l_tendency:     .true. 
+l_radar:        .true. 
+l_hail:         .true. 
+nxy_inner:      1
+casim_parent:   parent_monc
+rho:            derived as p/(Rd*T)
+T/theta:        theta given; T=theta*exner
+overrides (applied after set_mphys_switches):
+  max_step_length    = 1.0000000000000000E+01 (before overrides: 1.0000000000000000E+01)
+  max_sed_length     = 2.0000000000000000E+00 (before overrides: 2.0000000000000000E+00)
+  l_sed              = .true.  (before overrides: .true. )
+  activate_in_cloud  = 2 (before overrides: 1)
+
+--- build information (from /home/users/paul.barrett/casim-work/casim-offline-runs/t3/bin/casim_column_driver_O2.build_info.txt) ---
+driver_built:     2026-11-25T16:14:04Z
+driver_compiler:  GNU Fortran (GCC) 11.5.0 20240719 (Red Hat 11.5.0-14)
+driver_flags:     -O2 -ffree-line-length-none -DDEF_MODEL=MODEL_MONC -DMODEL_MONC=4 -I /home/users/paul.barrett/casim-work/casim-offline-builds/t3_O2
+driver_sources:   (sha256)
+  8e38a5b27f57555b  column_state_mod.F90
+  8798d0b1277e73d8  column_input_mod.F90
+  1fc8200140eae461  column_output_mod.F90
+  efc53336d42a9885  casim_column_driver.F90
+library:          /home/users/paul.barrett/casim-work/casim-offline-builds/t3_O2/libcasim.a
+library_sha256:   ff7bf4b9d6e388c1
+src_dir:          /home/users/paul.barrett/casim-work/casim-driver/src
+src_git_head:     df6260e
+src_last_commit:  deab1a0 (last commit touching src)
+src_uncommitted:  no (git status --porcelain src is empty)
+src_newer_than_lib: no
+--- library build record (/home/users/paul.barrett/casim-work/casim-offline-builds/t3_O2/build_info.txt) ---
+date:     2026-11-25T16:12:56Z
+compiler: GNU Fortran (GCC) 11.5.0 20240719 (Red Hat 11.5.0-14)
+FC:       gfortran
+flags:    -O2 -ffree-line-length-none -DDEF_MODEL=MODEL_MONC -DMODEL_MONC=4 -J /home/users/paul.barrett/casim-work/casim-offline-builds/t3_O2 -I /home/users/paul.barrett/casim-work/casim-offline-builds/t3_O2
+src_dir:  /home/users/paul.barrett/casim-work/casim-driver/src
+src_git:  df6260e
+files:    68
+build_order:
+  /home/users/paul.barrett/casim-work/casim-driver/offline/stubs/um_types.F90
+  /home/users/paul.barrett/casim-work/casim-driver/offline/stubs/lsp_sedim_eulexp_mod.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/precision.F90
+  /home/users/paul.barrett/casim-work/casim-driver/offline/stubs/mphys_radar_mod.F90
+  /home/users/paul.barrett/casim-work/casim-driver/offline/stubs/parkind1.F90
+  /home/users/paul.barrett/casim-work/casim-driver/offline/stubs/umPrintMgr.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/variable_precision.F90
+  /home/users/paul.barrett/casim-work/casim-driver/offline/stubs/vectlib_mod.F90
+  /home/users/paul.barrett/casim-work/casim-driver/offline/stubs/yomhook.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/mphys_constants.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/special.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/mphys_parameters.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/sweepout_rate.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/thresholds.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/casim_parent.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/type_process.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/process_routines.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/mphys_switches.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/mphys_die.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/qsat_casim_func.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/passive_fields.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/casim_moments_mod.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/lookup.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/distributions.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/casim_stph.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/accretion.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/lognormal_funcs.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/type_aerosol.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/aerosol_routines.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/shipway_activation/shipway_parameters.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/shipway_activation/shipway_constants.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/shipway_activation/shipway_lookup.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/shipway_activation/shipway_activation_mod.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/activation.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/adjust_deposition.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/gauss_4A_func.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/aggregation.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/autoconversion.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/breakup.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/casim_reflec_mod.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/casim_runtime.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/cloud_fraction_dummy.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/which_mode_to_use.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/condensation.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/derived_constants.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/dust_hack.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/ventfac.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/evaporation.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/generic_diagnostic_variables.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/graupel_embryo.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/graupel_wetgrowth.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/hail_diag_fast_mod.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/m3_incs.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/homogeneous_freezing.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/ice_accretion.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/ice_deposition.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/ice_melting.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/ice_multiplication.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/ice_nucleation.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/sedimentation.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/sum_procs.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/mphys_tidy.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/snow_autoconversion.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/preconditioning.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/micro_main.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/initialize.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/ship_tracks.F90
+  /home/users/paul.barrett/casim-work/casim-driver/src/shipway_activation/shipway_erf.F90
