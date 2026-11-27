@@ -134,6 +134,18 @@ python3 offline/tools/check_kgo.py --exe $R/bin/casim_column_driver_O3 --out $R/
 - If an input file differs from `kgo/<case>/input.in`, the tool prints a note and leaves `input.in` out of
   the comparison.
 
+### Property check (no KGO needed)
+
+```bash
+python3 offline/tools/check_properties.py --exe $R/bin/casim_column_driver_O2 --out $R/prop_O2
+```
+
+`offline/tools/check_properties.py` runs the executable twice on each committed case and checks that the two
+runs are byte-identical (all files except `run_info.txt`) and that `qv` and `q1` to `q13` are finite and
+`>= 0` at every output time (`-0.0` counts as `>= 0`). No tolerance is involved; exit 0 pass, 1 fail, 2 setup
+error. It works with any `-O` level but only for release builds: the debug build stops on `ref_idealised` as
+written (R15). `--out` rules are as for `check_kgo.py`.
+
 ## Comparison policy
 
 - **Exact:** same toolchain, same flags. Every one of the 117 files must be bitwise
