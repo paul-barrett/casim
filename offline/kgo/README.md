@@ -48,6 +48,11 @@ Sizes: `ref_idealised` 12.5 MB uncompressed, 1.2 MB compressed; `warm_cloud` 0.5
 | CPU | AMD EPYC 7763 64-Core Processor (x86_64) |
 | OS | Red Hat Enterprise Linux 9.8 (Plow), kernel 5.14.0-687.66.1.el9_8 |
 
+The check runner identifies the compiler by family and dotted version (`GNU Fortran 11.5.0`) plus `FC`; the
+package suffix and build date (`(Red Hat 11.5.0-14)`, `20240719`) are informational. Newer build records
+(`build_driver.sh`) also hold `driver_glibc`, `driver_libgfortran` and `driver_cpu`; the KGO records above
+predate them and count as "not recorded". They are printed by `check_kgo.py` and never change its result.
+
 ## Commands
 
 Run from the `casim-driver` repository root. `B` and `R` are directories outside the
@@ -125,10 +130,17 @@ python3 offline/tools/check_kgo.py --exe $R/bin/casim_column_driver_O3 --out $R/
 
 - `--out` must be outside the repository and new for each run. `--case NAME` selects one case;
   `--cases-dir` and `--kgo-dir` point at other input or KGO directories.
-- `--mode exact` needs the compiler (including `FC`) and flags of the KGO build, `-I`/`-J` paths aside,
-  and every class bitwise identical. `tolerance` needs the same compiler and flags apart from the `-O`
-  level. `auto` (default) picks exact if the toolchains are identical, otherwise tolerance. Any other
-  compiler or flag (debug, `-march=native`, another compiler) exits 2.
+- `--mode exact` needs the compiler identity (family and version, including `FC`) and flags of the KGO
+  build, `-I`/`-J` paths aside, and every class bitwise identical. `tolerance` needs the same compiler and
+  flags apart from the `-O` level. `auto` (default): identical toolchain, exact (not bitwise is a FAIL);
+  same identity but another package string (for example `11.5.0-17` against `-14`), exact first and, if
+  that is not bitwise, the tolerance classes on the same output. Any other compiler version or flag (debug,
+  `-march=native`, another compiler) exits 2.
+- A package-only difference prints a `NOTE:`. A pass then ends with `MATCH: bitwise (package differs: ...)`
+  or `MATCH: within tolerance, NOT bitwise (package differs: ...)` before `RESULT: PASS`.
+- The runtime keys of the build record are shown under the executable line (`not recorded` if absent).
+  If a bitwise comparison fails and one differs from the KGO's, or the KGO has none, a `HINT:` says exact
+  mode may not hold on another runtime environment. They never change the mode or the result.
 - The classes and their tolerances are the table at the top of `check_kgo.py` (the six commands
   above). The `profile` files (`time`, `height`, `w`, `rho`, `pressure`, `exner`) must match exactly in every mode.
 - If an input file differs from `kgo/<case>/input.in`, the tool prints a note and leaves `input.in` out of

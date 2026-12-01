@@ -12,9 +12,9 @@
 # driver's .mod files are not added to BUILD_DIR) and BUILD_DIR is on the
 # include path.
 #
-# Also writes EXE.build_info.txt (toolchain, library build record, source
-# commit and whether SRC_DIR has uncommitted changes), which the driver copies
-# into run_info.txt.
+# Also writes EXE.build_info.txt (toolchain, glibc, libgfortran and CPU of the
+# build machine, library build record, source commit and whether SRC_DIR has
+# uncommitted changes), which the driver copies into run_info.txt.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,6 +49,30 @@ done
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# Runtime environment, recorded for information (results can depend on libm and the CPU).
+glibc_version() {
+  { ldd --version 2>&1 || true; } | sed -n '1p'
+}
+libgfortran_version() {
+  local lib pkg
+  lib="$("$FC" -print-file-name=libgfortran.so 2>/dev/null || true)"
+  if [[ -z "$lib" || "$lib" == libgfortran.so ]]; then echo "not found by $FC"; return; fi
+  lib="$(readlink -f "$lib" 2>/dev/null || echo "$lib")"
+  pkg=""
+  if command -v rpm >/dev/null 2>&1; then pkg="$(rpm -q libgfortran 2>/dev/null | paste -sd, - || true)"; fi
+  if [[ -n "$pkg" && "$pkg" != *"not installed"* ]]; then echo "$lib (rpm $pkg)"; else echo "$lib"; fi
+}
+cpu_model() {
+  local m=""
+  if command -v lscpu >/dev/null 2>&1; then
+    m="$(lscpu 2>/dev/null | sed -n '/^Model name:/{s/^Model name:[[:space:]]*//p;q;}' || true)"
+  fi
+  if [[ -z "$m" && -r /proc/cpuinfo ]]; then
+    m="$(sed -n '/^model name/{s/^[^:]*:[[:space:]]*//p;q;}' /proc/cpuinfo || true)"
+  fi
+  echo "${m:-unknown}"
+}
+
 SOURCES=(column_state_mod.F90 column_input_mod.F90 column_output_mod.F90 casim_column_driver.F90)
 OBJS=()
 for f in "${SOURCES[@]}"; do
@@ -62,6 +86,9 @@ done
   echo "driver_built:     $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "driver_compiler:  $("$FC" --version | head -1)"
   echo "driver_flags:     ${FLAGS[*]} -I $BUILD"
+  echo "driver_glibc:     $(glibc_version)"
+  echo "driver_libgfortran: $(libgfortran_version)"
+  echo "driver_cpu:       $(cpu_model)"
   echo "driver_sources:   (sha256)"
   for f in "${SOURCES[@]}"; do echo "  $(sha256sum "$DRV/$f" | cut -c1-16)  $f"; done
   echo "library:          $BUILD/libcasim.a"

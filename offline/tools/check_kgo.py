@@ -9,10 +9,27 @@ MANIFEST.sha256, runs EXE on <cases-dir>/<case>.in and compares the output with
 compare_outputs.py, one line per tolerance class. The KGO is only ever read.
 EXE is not built here: see "Automated check" in offline/kgo/README.md.
 
---mode exact      same compiler and flags as the KGO build; every class must be
-                  bitwise identical
---mode tolerance  same compiler, flags differing at most in the -O level
---mode auto       exact if the toolchains are identical, otherwise tolerance
+The compiler identity is the family and dotted version from the recorded version
+line (e.g. "GNU Fortran 11.5.0"), together with FC. The distribution suffix and
+build date, e.g. "(Red Hat 11.5.0-17)" and "20240719", are informational: a
+difference there alone is reported as a NOTE and does not stop the check.
+
+--mode exact      same compiler identity, FC and flags as the KGO build; every
+                  class must be bitwise identical
+--mode tolerance  same compiler identity and FC, flags differing at most in the
+                  -O level
+--mode auto       identical full toolchain: exact (a non-bitwise result is a FAIL).
+                  Same identity but different package string: exact first; if
+                  every class is bitwise identical, PASS ("MATCH: bitwise"),
+                  otherwise the tolerance classes decide on the same output and
+                  a pass is reported as "MATCH: within tolerance, NOT bitwise".
+                  Different identity or flags: refused (exit 2).
+The recorded runtime environment (driver_glibc, driver_libgfortran, driver_cpu in
+the build records; "not recorded" if absent) is printed for information. If a
+bitwise comparison fails and any recorded value differs from the KGO's, or the
+KGO has none, a HINT line says exact mode may not hold on another environment.
+These values never change the mode, the classes or the result.
+
 OUTDIR must be outside the repository and must not already hold output for the
 selected cases (nothing is overwritten).
 
@@ -29,6 +46,7 @@ import subprocess
 import sys
 import tarfile
 from pathlib import Path
+from typing import NamedTuple
 
 TOOLS = Path(__file__).resolve().parent
 REPO = TOOLS.parents[1]
@@ -70,10 +88,38 @@ def read_record(path, keys):
     return found
 
 
-def toolchain(path):
-    """(compiler identity, sorted flags without -I/-J paths and -O level, -O levels) from a build record.
+RUNTIME_KEYS = ("driver_glibc", "driver_libgfortran", "driver_cpu")  # informational, absent in older records
 
-    The compiler identity includes the FC command: build_casim.sh takes extra flags (e.g. -march=native)
+
+class Toolchain(NamedTuple):
+    ident: tuple    # (driver compiler identity, library compiler identity, FC)
+    package: tuple  # (driver, library) full version lines, with package suffix and build date
+    flags: tuple    # sorted, without -I/-J paths and the -O level
+    levels: tuple   # -O levels of the driver and library flags
+
+
+def compiler_identity(line):
+    """Family and dotted version of a version line: 'GNU Fortran (GCC) 11.5.0 20240719 (Red Hat 11.5.0-17)'
+    gives 'GNU Fortran 11.5.0'. A line without a dotted version is its own identity."""
+    bare = re.sub(r"\([^)]*\)", " ", line)
+    m = re.search(r"\d+(?:\.\d+)+", bare)
+    return f"{' '.join(bare[:m.start()].split())} {m.group()}".strip() if m else line
+
+
+def runtime_record(path):
+    """{key: value or None} for the runtime keys; a record without them (or with an empty value) is not an error."""
+    found = {k: None for k in RUNTIME_KEYS}
+    for line in path.read_text().splitlines():
+        k, sep, v = line.partition(":")
+        if sep and k in found and found[k] is None:
+            found[k] = v.strip() or None
+    return found
+
+
+def toolchain(path):
+    """Toolchain from a build record: compiler identity (including the FC command), package strings, flags, -O levels.
+
+    The identity includes the FC command: build_casim.sh takes extra flags (e.g. -march=native)
     only through a wrapper given as FC, and they are not otherwise recorded.
     """
     r = read_record(path, ("driver_compiler", "driver_flags", "compiler", "FC", "flags"))
@@ -92,28 +138,40 @@ def toolchain(path):
             else:
                 flags.append(t)
         flags.append("|")
-    return (r["driver_compiler"], r["compiler"], r["FC"]), tuple(sorted(flags)), tuple(levels)
+    ident = (compiler_identity(r["driver_compiler"]), compiler_identity(r["compiler"]), r["FC"])
+    return Toolchain(ident, (r["driver_compiler"], r["compiler"]), tuple(sorted(flags)), tuple(levels))
 
 
 def decide_mode(mode, exe_tc, kgo_tc):
-    same_compiler, same_flags = exe_tc[0] == kgo_tc[0], exe_tc[1] == kgo_tc[1]
-    identical = same_compiler and same_flags and exe_tc[2] == kgo_tc[2]
-    if identical:
-        what = "identical to the KGO toolchain"
-    elif not same_compiler:
-        what = (f"different compiler (exe: {exe_tc[0][0]}, FC={exe_tc[0][2]}; "
-                f"KGO: {kgo_tc[0][0]}, FC={kgo_tc[0][2]})")
+    """Return (mode to run, description, package difference text, fall back to tolerance if not bitwise).
+
+    The package difference text is empty when the package strings are equal.
+    """
+    same_compiler, same_flags = exe_tc.ident == kgo_tc.ident, exe_tc.flags == kgo_tc.flags
+    same_levels, same_package = exe_tc.levels == kgo_tc.levels, exe_tc.package == kgo_tc.package
+    package_diff = "; ".join(f"exe '{e}', KGO '{k}'"
+                             for e, k in sorted(set(zip(exe_tc.package, kgo_tc.package))) if e != k)
+    if not same_compiler:
+        what = (f"different compiler (exe: {exe_tc.package[0]}, FC={exe_tc.ident[2]}; "
+                f"KGO: {kgo_tc.package[0]}, FC={kgo_tc.ident[2]})")
     elif not same_flags:
         what = "flags differ from the KGO build in more than the -O level"
+    elif not same_levels:
+        what = (f"same compiler and flags, -O level differs (exe {' '.join(sorted(set(exe_tc.levels)))}; "
+                f"KGO {' '.join(sorted(set(kgo_tc.levels)))})")
+    elif not same_package:
+        what = f"same compiler ({exe_tc.ident[0]}), FC and flags; package string differs"
     else:
-        what = (f"same compiler and flags, -O level differs (exe {' '.join(sorted(set(exe_tc[2])))}; "
-                f"KGO {' '.join(sorted(set(kgo_tc[2])))})")
-    chosen = ("exact" if identical else "tolerance") if mode == "auto" else mode
-    if chosen == "exact" and not identical:
+        what = "identical to the KGO toolchain"
+    exact_ok = same_compiler and same_flags and same_levels
+    # no fallback when the full toolchain is identical: a non-bitwise result is then a failure
+    fallback = mode == "auto" and exact_ok and not same_package
+    chosen = ("exact" if exact_ok else "tolerance") if mode == "auto" else mode
+    if chosen == "exact" and not exact_ok:
         raise SetupError(f"exact mode needs the same compiler and flags as the KGO build: {what}")
     if chosen == "tolerance" and not (same_compiler and same_flags):
         raise SetupError(f"tolerance mode is only valid for the same compiler and flags apart from the -O level: {what}")
-    return chosen, what
+    return chosen, what, package_diff, fallback
 
 
 def extract_kgo(case, kgo_dir, out):
@@ -173,17 +231,8 @@ def compare_class(name, regex, rtol, atol, exclude, mode, run_dir, ref_dir):
     return compared, identical, passed, text, warnings
 
 
-def check_case(case, args, mode, odir, out):
-    case_file = args.cases_dir / f"{case}.in"
-    if not case_file.is_file():
-        raise SetupError(f"no input file {case_file}")
-    run_dir = out / f"run_{case}"
-    run_driver(args.exe, case_file, run_dir)
-    variant = case_file.read_bytes() != (args.kgo_dir / case / "input.in").read_bytes()
-    diag_exclude = PROFILE_FILES + (r"|^input\.in$" if variant else "")
-    if variant:
-        print(f"  NOTE: {case_file} differs from {args.kgo_dir / case / 'input.in'}; this is a variant of the KGO "
-              "case and input.in is excluded from the comparison")
+def compare_classes(case, mode, run_dir, odir, diag_exclude, expected, detail=True):
+    """Print one line per tolerance class; return True if every class passes."""
     total, ok = 0, True
     for name, regex, rtol, atol in CLASSES:
         compared, identical, passed, text, warnings = compare_class(
@@ -194,12 +243,34 @@ def check_case(case, args, mode, odir, out):
         print(f"  {name:<13}{compared:>4} files {identical:>4} identical  {tol:<24}{'PASS' if passed else 'FAIL'}")
         for w in warnings:
             print(f"    {w}")
-        if not passed:
+        if not passed and detail:
             print("\n".join("    " + ln for ln in text.splitlines() if ln.strip()))
-    expected = len(list(odir.iterdir())) - variant
     if total != expected:
         raise SetupError(f"{case}: the classes cover {total} files but the KGO holds {expected}")
     return ok
+
+
+def check_case(case, args, mode, fallback, odir, out):
+    """Run the driver once and compare. Return (passed, bitwise): bitwise is None if no exact comparison was made."""
+    case_file = args.cases_dir / f"{case}.in"
+    if not case_file.is_file():
+        raise SetupError(f"no input file {case_file}")
+    run_dir = out / f"run_{case}"
+    run_driver(args.exe, case_file, run_dir)
+    variant = case_file.read_bytes() != (args.kgo_dir / case / "input.in").read_bytes()
+    diag_exclude = PROFILE_FILES + (r"|^input\.in$" if variant else "")
+    if variant:
+        print(f"  NOTE: {case_file} differs from {args.kgo_dir / case / 'input.in'}; this is a variant of the KGO "
+              "case and input.in is excluded from the comparison")
+    expected = len(list(odir.iterdir())) - variant
+    if not fallback:
+        ok = compare_classes(case, mode, run_dir, odir, diag_exclude, expected)
+        return ok, ok if mode == "exact" else None
+    print("  exact comparison:")
+    if compare_classes(case, "exact", run_dir, odir, diag_exclude, expected, detail=False):
+        return True, True
+    print("  tolerance comparison on the same output:")
+    return compare_classes(case, "tolerance", run_dir, odir, diag_exclude, expected), False
 
 
 def main(argv=None):
@@ -233,8 +304,15 @@ def main(argv=None):
         for c in cases[1:]:
             if toolchain(args.kgo_dir / c / "run_info.txt") != kgo_tc:
                 raise SetupError("the selected KGO cases were built with different toolchains")
-        mode, what = decide_mode(args.mode, exe_tc, kgo_tc)
-        print(f"executable: {args.exe}\ntoolchain:  {what}\nmode:       {mode} (requested {args.mode})")
+        mode, what, package_diff, fallback = decide_mode(args.mode, exe_tc, kgo_tc)
+        exe_rt, kgo_rt = runtime_record(info), runtime_record(args.kgo_dir / cases[0] / "run_info.txt")
+        print(f"executable: {args.exe}")
+        for k in RUNTIME_KEYS:
+            print(f"  {k:<20}exe: {exe_rt[k] or 'not recorded'}\n  {'':<20}KGO: {kgo_rt[k] or 'not recorded'}")
+        print(f"toolchain:  {what}\nmode:       {mode} (requested {args.mode}"
+              + (", tolerance classes decide if not bitwise" if fallback else "") + ")")
+        if package_diff:
+            print(f"NOTE: compiler package differs, same compiler identity {exe_tc.ident[0]}: {package_diff}")
         exe_src = read_record(info, ("src_last_commit",))["src_last_commit"].split()[0]
         kgo_src = read_record(args.kgo_dir / cases[0] / "run_info.txt", ("src_last_commit",))["src_last_commit"].split()[0]
         if exe_src != kgo_src:
@@ -242,10 +320,10 @@ def main(argv=None):
         out.mkdir(parents=True, exist_ok=True)
         refs = {c: extract_kgo(c, args.kgo_dir, out) for c in cases}
         print(f"KGO:        {len(cases)} case(s) extracted to {out} and verified against MANIFEST.sha256")
-        ok = True
+        results = []
         for c in cases:
             print(f"\ncase {c}")
-            ok &= check_case(c, args, mode, refs[c], out)
+            results.append(check_case(c, args, mode, fallback, refs[c], out))
     except SetupError as e:
         sys.stdout.flush()
         print(f"ERROR: {e}", file=sys.stderr)
@@ -254,6 +332,13 @@ def main(argv=None):
         sys.stdout.flush()
         print(f"ERROR: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
+    ok = all(r[0] for r in results)
+    if any(r[1] is False for r in results) and any(kgo_rt[k] is None or exe_rt[k] != kgo_rt[k] for k in RUNTIME_KEYS):
+        print("\nHINT: a bitwise comparison failed and the recorded runtime environment (glibc, libgfortran, CPU) "
+              "differs from the KGO's or the KGO has none: exact mode may not hold on a different runtime environment")
+    if ok and package_diff and mode == "exact":
+        bitwise = all(r[1] for r in results)
+        print(f"\nMATCH: {'bitwise' if bitwise else 'within tolerance, NOT bitwise'} (package differs: {package_diff})")
     print("\nRESULT: " + ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
 
