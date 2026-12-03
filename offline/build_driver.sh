@@ -5,6 +5,7 @@
 #   BUILD_DIR  directory produced by build_casim.sh (libcasim.a, .mod files,
 #              build_info.txt)
 #   EXE        output executable path
+#              (its directory is created if it does not exist)
 #
 # The compiler and flags are taken from BUILD_DIR/build_info.txt (FC: and
 # flags: lines), so the driver is compiled exactly like the library. Only the
@@ -24,6 +25,7 @@ usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0
 [[ $# -eq 2 && "$1" != -* ]] || usage
 
 BUILD="$(cd "$1" && pwd)"
+mkdir -p "$(dirname "$2")"
 EXE_DIR="$(cd "$(dirname "$2")" && pwd)"
 EXE="$EXE_DIR/$(basename "$2")"
 INFO="$BUILD/build_info.txt"
