@@ -11,7 +11,7 @@
 #
 # Produces BUILD_DIR/libcasim.a, the .mod files, the .o files and
 # BUILD_DIR/build_info.txt (compiler version, flags, build order).
-# Exit codes: 0 success or help, 1 build failure, 2 usage error.
+# Exit codes: 0 success or help, 1 compile failure, 2 usage or setup error.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,12 +20,12 @@ OPT=""
 DEBUG=0
 CLEAN=0
 
-usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
+usage() { local fd=2; [[ "${1:-2}" -ne 0 ]] || fd=1; sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&"$fd"; exit "${1:-2}"; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --debug) DEBUG=1; shift ;;
-    --opt)   OPT="${2:?--opt needs a level}"; shift 2 ;;
+    --opt)   [[ -n "${2:-}" ]] || usage; OPT="$2"; shift 2 ;;
     --clean) CLEAN=1; shift ;;
     -h|--help) usage 0 ;;
     --) shift; break ;;
@@ -41,7 +41,7 @@ BUILD="$(cd "$2" && pwd)"
 
 if [[ "$BUILD" == "$SRC" || "$BUILD" == "$SRC"/* ]]; then
   echo "ERROR: BUILD_DIR must be outside SRC_DIR ($SRC)" >&2
-  exit 1
+  exit 2
 fi
 
 if [[ $CLEAN -eq 1 ]]; then
@@ -63,7 +63,7 @@ mapfile -t FILES < <(python3 "$HERE/build_order.py" "$HERE/stubs" "$SRC")
 DUPS=$(printf '%s\n' "${FILES[@]}" | xargs -n1 basename | sort | uniq -d)
 if [[ -n "$DUPS" ]]; then
   echo "ERROR: duplicate source file names: $DUPS" >&2
-  exit 1
+  exit 2
 fi
 
 {

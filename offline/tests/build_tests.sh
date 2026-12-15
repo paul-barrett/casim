@@ -18,12 +18,12 @@
 # record to OUT/tests_build_info.txt. With --run, stdout and stderr of each
 # test go to OUT/SUBDIR/NAME.out and NAME.err.
 #
-# Exit codes: 0 all good, 1 a test failed, 2 usage or build error.
+# Exit codes: 0 all good, 1 a test failed or did not compile, 2 usage or setup error.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
+usage() { local fd=2; [[ "${1:-2}" -ne 0 ]] || fd=1; sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&"$fd"; exit "${1:-2}"; }
 die() { echo "ERROR: $*" >&2; exit 2; }
 
 RUN=0
@@ -70,7 +70,7 @@ done
 mkdir -p "$OUT/obj"
 echo "Compiling unit/test_utils.F90"
 "$FC" -c "${FLAGS[@]}" -I "$BUILD" -J "$OUT/obj" -o "$OUT/obj/test_utils.o" "$HERE/unit/test_utils.F90" \
-  || die "compiling test_utils.F90 failed"
+  || { echo "ERROR: compiling test_utils.F90 failed" >&2; exit 1; }
 
 EXES=()
 for s in "${SUBDIRS[@]}"; do
@@ -82,7 +82,7 @@ for s in "${SUBDIRS[@]}"; do
     name="$(basename "$f" .F90)"
     echo "Compiling $s/$name.F90"
     "$FC" "${FLAGS[@]}" -I "$BUILD" -I "$OUT/obj" -J "$OUT/obj" -o "$OUT/$s/$name" "$f" \
-      "$OUT/obj/test_utils.o" "$BUILD/libcasim.a" || die "compiling $s/$name.F90 failed"
+      "$OUT/obj/test_utils.o" "$BUILD/libcasim.a" || { echo "ERROR: compiling $s/$name.F90 failed" >&2; exit 1; }
     EXES+=("$OUT/$s/$name")
   done
   [[ $found -eq 1 ]] || die "no test_*.F90 in $HERE/$s"

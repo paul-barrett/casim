@@ -16,13 +16,13 @@
 # Also writes EXE.build_info.txt (toolchain, glibc, libgfortran and CPU of the
 # build machine, library build record, source commit and whether SRC_DIR has
 # uncommitted changes), which the driver copies into run_info.txt.
-# Exit codes: 0 success or help, 1 build failure, 2 usage error.
+# Exit codes: 0 success or help, 1 compile failure, 2 usage or setup error.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRV="$HERE/driver"
 
-usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
+usage() { local fd=2; [[ "${1:-2}" -ne 0 ]] || fd=1; sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&"$fd"; exit "${1:-2}"; }
 case "${1:-}" in -h|--help) usage 0 ;; esac
 [[ $# -eq 2 && "$1" != -* ]] || usage
 
@@ -32,12 +32,12 @@ EXE_DIR="$(cd "$(dirname "$2")" && pwd)"
 EXE="$EXE_DIR/$(basename "$2")"
 INFO="$BUILD/build_info.txt"
 [[ -f "$INFO" && -f "$BUILD/libcasim.a" ]] || {
-  echo "ERROR: $BUILD lacks build_info.txt or libcasim.a (run build_casim.sh first)" >&2; exit 1; }
+  echo "ERROR: $BUILD lacks build_info.txt or libcasim.a (run build_casim.sh first)" >&2; exit 2; }
 
 FC="$(sed -n 's/^FC: *//p' "$INFO" | head -1)"
 FLAGS_LINE="$(sed -n 's/^flags: *//p' "$INFO" | head -1)"
 SRC="$(sed -n 's/^src_dir: *//p' "$INFO" | head -1)"
-[[ -n "$FC" && -n "$FLAGS_LINE" ]] || { echo "ERROR: cannot parse FC/flags from $INFO" >&2; exit 1; }
+[[ -n "$FC" && -n "$FLAGS_LINE" ]] || { echo "ERROR: cannot parse FC/flags from $INFO" >&2; exit 2; }
 
 # Drop -J <dir> and -I <dir> from the recorded flags.
 read -ra RAW <<< "$FLAGS_LINE"
