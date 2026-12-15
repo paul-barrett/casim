@@ -16,12 +16,14 @@
 # Also writes EXE.build_info.txt (toolchain, glibc, libgfortran and CPU of the
 # build machine, library build record, source commit and whether SRC_DIR has
 # uncommitted changes), which the driver copies into run_info.txt.
+# Exit codes: 0 success or help, 1 build failure, 2 usage error.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRV="$HERE/driver"
 
-usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
+case "${1:-}" in -h|--help) usage 0 ;; esac
 [[ $# -eq 2 && "$1" != -* ]] || usage
 
 BUILD="$(cd "$1" && pwd)"

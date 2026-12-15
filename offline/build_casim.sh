@@ -11,6 +11,7 @@
 #
 # Produces BUILD_DIR/libcasim.a, the .mod files, the .o files and
 # BUILD_DIR/build_info.txt (compiler version, flags, build order).
+# Exit codes: 0 success or help, 1 build failure, 2 usage error.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,14 +20,14 @@ OPT=""
 DEBUG=0
 CLEAN=0
 
-usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --debug) DEBUG=1; shift ;;
     --opt)   OPT="${2:?--opt needs a level}"; shift 2 ;;
     --clean) CLEAN=1; shift ;;
-    -h|--help) usage ;;
+    -h|--help) usage 0 ;;
     --) shift; break ;;
     -*) echo "Unknown option: $1" >&2; usage ;;
     *) break ;;
