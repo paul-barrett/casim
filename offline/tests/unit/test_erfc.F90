@@ -13,7 +13,8 @@
 !       series). The expected value is a 65+ digit `decimal` evaluation of the
 !       series for erf, rounded once to a double. Python's math.erfc is NOT
 !       used as the expected value: it is the system libm erfc (checked bit
-!       for bit), the same routine the gfortran intrinsic calls.
+!       for bit via ctypes, 300017 points), the same routine the gfortran
+!       intrinsic calls (checked: the test binary calls libm erfc).
 !   casim_erfc(0.0) = 1 exactly; casim_erfc(x) + casim_erfc(-x) = 2:
 !       independent (identity), follows from the definition of erfc.
 ! Tolerance: absolute 1e-14*abs(expected) per point (relative 1e-14). Measured

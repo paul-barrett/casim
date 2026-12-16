@@ -7,7 +7,8 @@ Usage: gen_expected_erfc.py            print Fortran parameter lines (stdout)
 
 math.erfc is not used as the expected value: on this platform (CPython 3.9,
 HAVE_ERFC) it is the system libm erfc, the same routine as the gfortran
-intrinsic behind casim_erfc, so it would not be independent.  The expected
+intrinsic behind casim_erfc, so it would not be independent (checked: ctypes
+bit for bit on 300017 points; the test binary calls libm erfc).  The expected
 value is instead evaluated with `decimal` at high working precision:
 
     erf(x) = 2/sqrt(pi) * exp(-x^2) * sum_{n>=0} 2^n x^(2n+1) / (2n+1)!!
